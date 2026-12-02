@@ -1,0 +1,94 @@
+"""Простая классификация по правилам и осторожный поиск по базе."""
+
+import re
+from difflib import SequenceMatcher
+
+from knowledge_base import KNOWLEDGE_BASE
+
+
+CATEGORIES = {
+    'question': 'Вопрос по базе знаний',
+    'request': 'Заявка',
+    'complaint': 'Жалоба',
+    'unknown': 'Непонятно или вне темы',
+}
+
+
+def normalize(text):
+    """Убираем различия в регистре, букве ё и знаках препинания."""
+    text = text.lower().replace('ё', 'е')
+    text = text.replace('wi-fi', 'wifi').replace('wi fi', 'wifi')
+    return ' '.join(re.findall(r'\w+', text))
+
+
+def find_answer(message):
+    """Возвращаем ответ только при достаточно близком совпадении."""
+    text = normalize(message)
+    if not text:
+        return None
+
+    matches = []
+    for item in KNOWLEDGE_BASE:
+        question = normalize(item['question'])
+        if text == question:
+            return item['answer']
+        # Сходство строк от 0 до 1. Это не вероятность правильного ответа.
+        score = SequenceMatcher(None, text, question).ratio()
+        matches.append((score, item['answer']))
+
+    matches.sort(key=lambda item: item[0], reverse=True)
+    if not matches:
+        return None
+    best_score, answer = matches[0]
+    second_score = matches[1][0] if len(matches) > 1 else 0
+    if best_score >= 0.75 and best_score - second_score >= 0.10:
+        return answer
+    return None
+
+
+def classify(message):
+    text = normalize(message)
+    # Жалоба имеет приоритет перед заявкой, а заявка - перед вопросом.
+    complaint_phrases = ('жалоба', 'пожаловаться', 'жалуюсь', 'недоволен',
+                         'недовольна', 'безобразие')
+    request_phrases = ('оставить заявку', 'оставьте заявку', 'создай заявку',
+                       'создать заявку', 'зарегистрируй заявку',
+                       'зарегистрировать заявку', 'прошу починить',
+                       'вызовите мастера')
+    words = set(text.split())
+    if words.intersection(complaint_phrases):
+        return 'complaint'
+    padded_text = ' ' + text + ' '
+    if any(' ' + phrase + ' ' in padded_text for phrase in request_phrases):
+        # Вопрос из базы о том, кому оставить заявку, остаётся вопросом.
+        if find_answer(message) is not None:
+            return 'question'
+        return 'request'
+    if find_answer(message) is not None:
+        return 'question'
+    return 'unknown'
+
+
+def get_response(message):
+    if not message.strip():
+        return 'Сообщение пустое. Напишите вопрос или введите /exit.'
+    if message.strip().lower() == '/report':
+        return 'Команда /report пока не реализована.'
+    if len(message) > 2000:
+        return 'Сообщение слишком длинное. Сократите его до 2000 символов.'
+
+    category = classify(message)
+    if category == 'question':
+        answer = find_answer(message)
+    elif category == 'request':
+        answer = ('Вы хотите оставить заявку. Регистрация пока не реализована: '
+                  'обращение не сохранено и сотруднику не отправлено.')
+    elif category == 'complaint':
+        answer = ('Жалобу должен рассмотреть сотрудник поддержки. '
+                  'Передача пока не реализована. Обратитесь к администратору '
+                  'общежития самостоятельно.')
+    else:
+        answer = ('Не знаю ответа по имеющейся базе. Уточните вопрос об интернете '
+                  'в общежитии или обратитесь к администратору.')
+    # Позже здесь будут нейросеть, обработка её отказов и запись событий.
+    return f'[{CATEGORIES[category]}] {answer}'

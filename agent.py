@@ -3,6 +3,7 @@
 import re
 from difflib import SequenceMatcher
 
+from router import choose
 from knowledge_base import KNOWLEDGE_BASE
 
 
@@ -78,17 +79,22 @@ def get_response(message):
         return 'Сообщение слишком длинное. Сократите его до 2000 символов.'
 
     category = classify(message)
-    if category == 'question':
-        answer = find_answer(message)
-    elif category == 'request':
+    notice = ''
+    answer = find_answer(message) if category == 'question' else None
+    if category == 'unknown':
+        decision = choose(message)
+        if decision is None:
+            notice = 'Нейросеть недоступна. '
+        else:
+            category, answer = decision
+    if category == 'request':
         answer = ('Вы хотите оставить заявку. Регистрация пока не реализована: '
                   'обращение не сохранено и сотруднику не отправлено.')
     elif category == 'complaint':
         answer = ('Жалобу должен рассмотреть сотрудник поддержки. '
                   'Передача пока не реализована. Обратитесь к администратору '
                   'общежития самостоятельно.')
-    else:
+    elif category == 'unknown':
         answer = ('Не знаю ответа по имеющейся базе. Уточните вопрос об интернете '
                   'в общежитии или обратитесь к администратору.')
-    # Позже здесь будут нейросеть, обработка её отказов и запись событий.
-    return f'[{CATEGORIES[category]}] {answer}'
+    return f'[{CATEGORIES[category]}] {notice}{answer}'

@@ -1,9 +1,11 @@
 """Проверки поиска и классификации. Запуск: python3 -m unittest -v."""
 import unittest
+from unittest.mock import patch
 from agent import classify, find_answer, get_response
 from knowledge_base import KNOWLEDGE_BASE
 
 
+@patch.dict('os.environ', {'OPENROUTER_API_KEY': ''})
 class AgentTests(unittest.TestCase):
     def test_all_questions(self):
         for item in KNOWLEDGE_BASE:

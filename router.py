@@ -2,6 +2,7 @@
 import json
 import os
 from pathlib import Path
+import ssl
 import subprocess
 import sys
 from urllib.request import Request, urlopen
@@ -10,6 +11,15 @@ from knowledge_base import KNOWLEDGE_BASE
 
 TIME_LIMIT = 10
 CATEGORIES = ('request', 'complaint', 'unknown')
+
+
+def tls_context():
+    context = ssl.create_default_context()
+    # Python с python.org на macOS иногда установлен без своего набора корневых сертификатов.
+    system_bundle = Path('/etc/ssl/cert.pem')
+    if sys.platform == 'darwin' and not context.get_ca_certs() and system_bundle.is_file():
+        context.load_verify_locations(cafile=str(system_bundle))
+    return context
 
 
 def request_choice(message):
@@ -27,7 +37,7 @@ def request_choice(message):
                       data=json.dumps(body).encode(),
                       headers={'Content-Type': 'application/json',
                                'Authorization': 'Bearer ' + os.environ['OPENROUTER_API_KEY']})
-    with urlopen(request, timeout=8) as response:
+    with urlopen(request, timeout=8, context=tls_context()) as response:
         result = json.loads(response.read(65536))
     choice = result['choices'][0]
     if result.get('error') or choice.get('error') or choice.get('finish_reason') != 'stop':

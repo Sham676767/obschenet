@@ -7,6 +7,15 @@ from knowledge_base import KNOWLEDGE_BASE
 
 @patch.dict('os.environ', {'OPENROUTER_API_KEY': ''})
 class AgentTests(unittest.TestCase):
+    def setUp(self):
+        from pathlib import Path
+        from tempfile import TemporaryDirectory
+        folder = TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        db = patch('tickets.DB_PATH', Path(folder.name) / 'queue.sqlite3')
+        db.start()
+        self.addCleanup(db.stop)
+
     def test_all_questions(self):
         for item in KNOWLEDGE_BASE:
             with self.subTest(question=item['question']):
@@ -31,11 +40,11 @@ class AgentTests(unittest.TestCase):
 
     def test_request(self):
         self.assertEqual(classify('Создай заявку: не работает интернет'), 'request')
-        self.assertIn('не сохранено', get_response('Создай заявку'))
+        self.assertIn('ожидает сотрудника', get_response('Создай заявку'))
 
     def test_complaint_priority(self):
         self.assertEqual(classify('Хочу пожаловаться. Создай заявку'), 'complaint')
-        self.assertIn('Передача пока не реализована', get_response('Жалоба'))
+        self.assertIn('ожидает сотрудника', get_response('Жалоба'))
 
     def test_empty(self):
         self.assertIn('пустое', get_response('   '))

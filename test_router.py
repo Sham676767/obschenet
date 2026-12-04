@@ -14,6 +14,15 @@ import router
 
 @patch.dict(os.environ, {'OPENROUTER_API_KEY': 'offline-fixture', 'OPENROUTER_MODEL': 'test'})
 class RouterTests(unittest.TestCase):
+    def setUp(self):
+        from pathlib import Path
+        from tempfile import TemporaryDirectory
+        folder = TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        db = patch('tickets.DB_PATH', Path(folder.name) / 'queue.sqlite3')
+        db.start()
+        self.addCleanup(db.stop)
+
     def test_api_contract(self):
         data = {'choices': [{'finish_reason': 'stop', 'message': {'content': '13'}}]}
         with patch('router.urlopen', return_value=io.BytesIO(json.dumps(data).encode())) as send:

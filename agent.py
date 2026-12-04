@@ -1,6 +1,8 @@
 """Простая классификация по правилам и осторожный поиск по базе."""
 
 import re
+import sqlite3
+import tickets
 from difflib import SequenceMatcher
 
 from router import choose
@@ -57,8 +59,12 @@ def classify(message):
                        'зарегистрировать заявку', 'прошу починить',
                        'вызовите мастера')
     words = set(text.split())
+    if re.search(r'\b(искрит|искрится|дымится|задымилась|оголенный провод|запах гари|пахнет гарью|бьет током)\b', text):
+        return 'request'
     if words.intersection(complaint_phrases):
         return 'complaint'
+    if re.search(r'\b(вызови|вызовите|вызвать|пришли|пришлите) мастера\b', text):
+        return 'request'
     padded_text = ' ' + text + ' '
     if any(' ' + phrase + ' ' in padded_text for phrase in request_phrases):
         # Вопрос из базы о том, кому оставить заявку, остаётся вопросом.
@@ -87,13 +93,13 @@ def get_response(message):
             notice = 'Нейросеть недоступна. '
         else:
             category, answer = decision
-    if category == 'request':
-        answer = ('Вы хотите оставить заявку. Регистрация пока не реализована: '
-                  'обращение не сохранено и сотруднику не отправлено.')
-    elif category == 'complaint':
-        answer = ('Жалобу должен рассмотреть сотрудник поддержки. '
-                  'Передача пока не реализована. Обратитесь к администратору '
-                  'общежития самостоятельно.')
+    if category in ('request', 'complaint'):
+        try:
+            number = tickets.register(CATEGORIES[category], message)
+        except sqlite3.Error:
+            answer = 'Записать обращение не удалось. Обратитесь к администратору.'
+        else:
+            answer = f'Учебная заявка №{number} сохранена. Статус: {tickets.STATUS}.'
     elif category == 'unknown':
         answer = ('Не знаю ответа по имеющейся базе. Уточните вопрос об интернете '
                   'в общежитии или обратитесь к администратору.')

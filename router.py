@@ -5,6 +5,7 @@ from pathlib import Path
 import ssl
 import subprocess
 import sys
+from urllib.error import HTTPError, URLError
 from urllib.request import Request, urlopen
 
 from knowledge_base import KNOWLEDGE_BASE
@@ -64,9 +65,43 @@ def choose(message):
     return None
 
 
+def diagnose():
+    for name in ('OPENROUTER_API_KEY', 'OPENROUTER_MODEL'):
+        if not os.getenv(name, '').strip():
+            return f'Не задана переменная {name}.'
+    try:
+        run = subprocess.run([sys.executable, str(Path(__file__).resolve())],
+                             input='Я привёз из дома маршрутизатор. Им в общаге разрешают пользоваться?',
+                             capture_output=True, text=True, timeout=TIME_LIMIT)
+    except subprocess.TimeoutExpired:
+        return 'Модель не успела ответить за 10 секунд.'
+    if run.returncode:
+        # Дочерний процесс печатает только безопасные описания из списка ниже.
+        return run.stdout.strip() or 'Не удалось выполнить запрос.'
+    choice = run.stdout.strip()
+    if choice == '13':
+        return 'OpenRouter ответил и выбрал нужный вопрос №13.'
+    if choice in CATEGORIES or choice in {str(i + 1) for i in range(len(KNOWLEDGE_BASE))}:
+        return 'Связь работает. Модель выбрала другой вариант для вопроса о роутере.'
+    return 'Модель ответила, но формат ответа не распознан.'
+
+
 if __name__ == '__main__':
+    if sys.argv[1:] == ['--check']:
+        print(diagnose())
+        sys.exit()
     try:
         print(request_choice(sys.stdin.read()))
+    except HTTPError as error:
+        print(f'OpenRouter вернул HTTP {error.code}.')
+        sys.exit(1)
+    except URLError as error:
+        print('Ошибка проверки сертификата.' if isinstance(error.reason, ssl.SSLError)
+              else 'Ошибка соединения с OpenRouter.')
+        sys.exit(1)
+    except TimeoutError:
+        print('Истекло время ожидания ответа.')
+        sys.exit(1)
     except Exception:
-        # Родитель распознаёт сбой по коду выхода. Содержимое ошибки не выводим.
+        print('Сервис вернул неполный или некорректный ответ.')
         sys.exit(1)

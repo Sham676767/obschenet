@@ -4,3 +4,5 @@ __pycache__/
 .env
 
 tickets.sqlite3*
+
+events.jsonl

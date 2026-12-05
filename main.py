@@ -19,10 +19,6 @@ def main():
             print('Бот: До свидания!')
             break
 
-        if not message:
-            print('Бот: Сообщение пустое. Напишите вопрос или введите /exit.')
-            continue
-
         # На следующем этапе здесь будет обработка команды /report.
         print('Бот:', get_response(message))
 

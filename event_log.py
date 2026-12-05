@@ -1,7 +1,22 @@
-"""Место для будущего журнала событий. Запись пока не реализована."""
+"""Журнал этапов обработки: одна строка JSON на событие."""
+import json
+import sys
+from datetime import datetime, timezone
+from pathlib import Path
 
-# На следующем этапе здесь появится сохранение событий без текстов
-# пользователей и персональных данных: время, категория и действие,
-# а также case_id, activity и timestamp для анализа процесса.
-# Позже модуль будет предоставлять данные для команды /report.
-# Хэш-цепочку и отдельный скрипт проверки студент пишет самостоятельно.
+LOG_PATH = Path(__file__).with_name('events.jsonl')
+
+
+def record(case_id, activity, category=None, result=None):
+    event = {
+        'case_id': case_id,
+        'timestamp': datetime.now(timezone.utc).isoformat(timespec='microseconds'),
+        'activity': activity,
+        'category': category,
+        'result': result,
+    }
+    try:
+        with LOG_PATH.open('a', encoding='utf-8') as file:
+            file.write(json.dumps(event, ensure_ascii=False) + '\n')
+    except OSError:
+        print('Не удалось записать событие журнала.', file=sys.stderr)

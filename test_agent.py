@@ -13,6 +13,9 @@ class AgentTests(unittest.TestCase):
         folder = TemporaryDirectory()
         self.addCleanup(folder.cleanup)
         db = patch('tickets.DB_PATH', Path(folder.name) / 'queue.sqlite3')
+        log = patch('event_log.LOG_PATH', Path(folder.name) / 'events.jsonl')
+        log.start()
+        self.addCleanup(log.stop)
         db.start()
         self.addCleanup(db.stop)
 

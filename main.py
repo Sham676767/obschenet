@@ -14,7 +14,9 @@ def main():
         except (EOFError, KeyboardInterrupt):
             print('\nБот: До свидания!')
             break
-
+        if message.lower() == '/help':
+            print('Я помогаю с Wi-Fi, подключением по кабелю и заявками на ремонт в общежитии.\nНапиши вопрос своими словами, например «Как подключиться к Wi-Fi?»\n/help — показать эту подсказку\n/exit — выйти из бота')
+            continue
         if message.lower() == '/exit':
             print('Бот: До свидания!')
             break

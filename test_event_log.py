@@ -23,7 +23,7 @@ class EventLogTests(unittest.TestCase):
             cases = {}
             for line in log.read_text(encoding='utf-8').splitlines():
                 event = json.loads(line)
-                self.assertEqual(set(event), {'case_id', 'timestamp', 'activity', 'category', 'result'})
+                self.assertEqual(set(event), {'case_id', 'timestamp', 'activity', 'category', 'result', 'prev_hash','hash'})
                 cases.setdefault(event['case_id'], []).append(event)
             self.assertEqual(len(cases), 4)
             self.assertEqual([events[-1]['result'] for events in cases.values()],

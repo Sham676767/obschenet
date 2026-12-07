@@ -81,7 +81,7 @@ def classify(message):
 
 def get_response(message):
     if message.strip().lower() == '/report':
-        return build_report()
+        return build_report(CATEGORIES)
 
     case_id = uuid4().hex
     record(case_id, "received")

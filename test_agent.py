@@ -73,6 +73,7 @@ class AgentTests(unittest.TestCase):
     def test_report_counts_each_finished_case_once(self):
         get_response(KNOWLEDGE_BASE[0]['question'])
         get_response('Вызовите мастера в комнате 111')
+        get_response('Жалуюсь: интернет часто пропадает')
         get_response('Как приготовить борщ?')
         with patch('tickets.register', side_effect=sqlite3.OperationalError):
             get_response('Создай заявку')
@@ -85,11 +86,17 @@ class AgentTests(unittest.TestCase):
             report = get_response('/report')
         choose_model.assert_not_called()
         self.assertEqual(report.splitlines(), [
-            'Обработано обращений: 5',
+            'Обработано обращений: 6',
             'Бот ответил: 2',
-            'Заявка сохранена: 1',
+            'Заявка сохранена: 2',
             'Запрошено уточнение: 1',
             'Ошибка обработки: 1',
+            '',
+            'По категориям:',
+            'Вопрос по базе знаний: 2',
+            'Заявка: 2',
+            'Жалоба: 1',
+            'Непонятно или вне темы: 1',
         ])
         self.assertEqual(event_log.LOG_PATH.read_bytes(), before)
 

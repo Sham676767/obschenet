@@ -1,6 +1,9 @@
 """Проверки поиска и классификации. Запуск: python3 -m unittest -v."""
+import sqlite3
 import unittest
 from unittest.mock import patch
+
+import event_log
 from agent import classify, find_answer, get_response
 from knowledge_base import KNOWLEDGE_BASE
 
@@ -58,8 +61,37 @@ class AgentTests(unittest.TestCase):
     def test_symbols(self):
         self.assertEqual(classify('🙂 !!!'), 'unknown')
 
-    def test_report(self):
-        self.assertIn('пока не реализована', get_response('/report'))
+    def test_report_without_log(self):
+        self.assertIn('Журнал ещё не создан', get_response('/report'))
+        self.assertFalse(event_log.LOG_PATH.exists())
+
+    def test_report_empty_log(self):
+        event_log.LOG_PATH.touch()
+        self.assertIn('нет завершённых обращений', get_response('/report'))
+        self.assertEqual(event_log.LOG_PATH.read_bytes(), b'')
+
+    def test_report_counts_each_finished_case_once(self):
+        get_response(KNOWLEDGE_BASE[0]['question'])
+        get_response('Вызовите мастера в комнате 111')
+        get_response('Как приготовить борщ?')
+        with patch('tickets.register', side_effect=sqlite3.OperationalError):
+            get_response('Создай заявку')
+        event_log.record('duplicate', 'finished', 'unknown', 'error')
+        event_log.record('duplicate', 'finished', 'question', 'answered')
+        event_log.record('unfinished', 'received')
+        before = event_log.LOG_PATH.read_bytes()
+
+        with patch('agent.choose') as choose_model:
+            report = get_response('/report')
+        choose_model.assert_not_called()
+        self.assertEqual(report.splitlines(), [
+            'Обработано обращений: 5',
+            'Бот ответил: 2',
+            'Заявка сохранена: 1',
+            'Запрошено уточнение: 1',
+            'Ошибка обработки: 1',
+        ])
+        self.assertEqual(event_log.LOG_PATH.read_bytes(), before)
 
 
 if __name__ == '__main__':

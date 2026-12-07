@@ -9,6 +9,7 @@ from difflib import SequenceMatcher
 
 from router import choose
 from knowledge_base import KNOWLEDGE_BASE
+from report import build_report
 
 
 CATEGORIES = {
@@ -79,14 +80,14 @@ def classify(message):
 
 
 def get_response(message):
+    if message.strip().lower() == '/report':
+        return build_report()
+
     case_id = uuid4().hex
     record(case_id, "received")
     if not message.strip():
         record(case_id, "finished", "unknown", "clarification_requested")
         return 'Сообщение пустое. Напишите вопрос или введите /exit.'
-    if message.strip().lower() == '/report':
-        record(case_id, "finished", "unknown", "error")
-        return 'Команда /report пока не реализована.'
     if len(message) > 2000:
         record(case_id, "finished", "unknown", "clarification_requested")
         return 'Сообщение слишком длинное. Сократите его до 2000 символов.'

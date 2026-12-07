@@ -16,12 +16,12 @@ def main():
             break
         if message.lower() == '/help':
             print('Я помогаю с Wi-Fi, подключением по кабелю и заявками на ремонт в общежитии.\nНапиши вопрос своими словами, например «Как подключиться к Wi-Fi?»\n/help — показать эту подсказку\n/exit — выйти из бота')
+            print('/report - показать сводку по обращениям')
             continue
         if message.lower() == '/exit':
             print('Бот: До свидания!')
             break
 
-        # На следующем этапе здесь будет обработка команды /report.
         print('Бот:', get_response(message))
 
 

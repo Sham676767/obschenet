@@ -6,3 +6,4 @@ __pycache__/
 tickets.sqlite3*
 
 events.jsonl
+/events.csv

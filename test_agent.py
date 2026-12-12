@@ -35,6 +35,43 @@ class AgentTests(unittest.TestCase):
     def test_small_rephrasing(self):
         self.assertEqual(find_answer('Можно ли установить свой роутер в комнате?'), KNOWLEDGE_BASE[12]['answer'])
 
+    def test_keywords_without_openrouter(self):
+        examples = [
+            'Как подключиться к вай-фаю?', 'Телефон не видит сеть', 'Пароль?',
+            'У меня сайты не открываются!', 'Где страница входа?', 'Слабый сигнал',
+            'Ноутбук не подключается', 'Мой ноутбук отключается от Wi-Fi',
+            'На паре зависает видео', 'Кабель', 'Кабель не подключён',
+            'Шатается розетка', 'Можно привезти РОУТЕР?', 'Пропал интернет',
+            'Как проверить статус заявки?',
+        ]
+        self.assertEqual(len(examples), len(KNOWLEDGE_BASE))
+        with patch('agent.choose') as choose_model, patch('tickets.register') as register:
+            for message, item in zip(examples, KNOWLEDGE_BASE):
+                with self.subTest(message=message):
+                    self.assertEqual(get_response(message), '[Вопрос по базе знаний] ' + item['answer'])
+            choose_model.assert_not_called()
+            register.assert_not_called()
+
+    def test_keyword_boundaries_and_ambiguity(self):
+        for message in ('микророутер', 'Я забыл пароль от почты', 'интернет',
+                        'Роутер и слабый сигнал', 'Роутер и пароль'):
+            with self.subTest(message=message):
+                self.assertIsNone(find_answer(message))
+        self.assertEqual(find_answer('А как насчёт моего маршрутизатора?'), KNOWLEDGE_BASE[12]['answer'])
+        self.assertEqual(find_answer('Где узнать пароль от вайфая?'), KNOWLEDGE_BASE[2]['answer'])
+
+    def test_tickets_take_priority_over_keywords(self):
+        for message, category in [
+            ('Создай заявку: слабый сигнал', 'request'),
+            ('Хочу оставить заявку, пропал интернет', 'request'),
+            ('Сетевая розетка искрит', 'request'),
+            ('Вызовите мастера, кабель не подключён', 'request'),
+            ('Жалуюсь, роутер не работает', 'complaint'),
+        ]:
+            with self.subTest(message=message):
+                self.assertEqual(classify(message), category)
+                self.assertIn('ожидает сотрудника', get_response(message))
+
     def test_unrelated(self):
         for text in ('Как приготовить борщ?', 'Кто выиграл чемпионат мира?'):
             with self.subTest(text=text):

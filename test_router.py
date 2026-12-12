@@ -38,7 +38,9 @@ class RouterTests(unittest.TestCase):
                                  ('unknown', 'Уточните'), ('200', 'Нейросеть недоступна')]:
             with self.subTest(choice=choice), patch('router.subprocess.run') as run:
                 run.return_value.stdout = choice
-                self.assertIn(expected, get_response('А как насчёт моего маршрутизатора?'))
+                # Формулировка без ключевых слов, чтобы проверить именно выбор модели.
+                self.assertIn(expected, get_response('Разрешено ли своё сетевое оборудование в общаге?'))
+                run.assert_called_once()
 
     def test_service_failure_then_next_question(self):
         with patch('router.subprocess.run', side_effect=subprocess.CalledProcessError(1, 'worker')):

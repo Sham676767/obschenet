@@ -23,12 +23,29 @@ CATEGORIES = {
 def normalize(text):
     """Убираем различия в регистре, букве ё и знаках препинания."""
     text = text.lower().replace('ё', 'е')
-    text = text.replace('wi-fi', 'wifi').replace('wi fi', 'wifi')
+    text = re.sub(r'\b(?:wi[\s‐‑-]?fi|вай[\s‐‑-]?фа(?:й|ю|я|ем))\b', 'wifi', text)
     return ' '.join(re.findall(r'\w+', text))
 
 
+def find_by_keywords(text):
+    """Ищем целые слова и фразы в уже нормализованном сообщении."""
+    # В базе есть подсказка только про пароль от сети.
+    if re.search(r'\bпароль от (?!wifi\b|сети\b)', text):
+        return None
+    padded = f' {text} '
+    answers = []
+    for item in KNOWLEDGE_BASE:
+        if text in item.get('aliases', ()):
+            return item['answer']
+        if any(f' {phrase} ' in padded for phrase in item['keywords']):
+            answers.append(item['answer'])
+    if len(answers) == 1:
+        return answers[0]
+    return None
+
+
 def find_answer(message):
-    """Возвращаем ответ только при достаточно близком совпадении."""
+    """Сначала сравниваем вопросы целиком, затем ищем ключевые слова."""
     text = normalize(message)
     if not text:
         return None
@@ -49,7 +66,7 @@ def find_answer(message):
     second_score = matches[1][0] if len(matches) > 1 else 0
     if best_score >= 0.75 and best_score - second_score >= 0.10:
         return answer
-    return None
+    return find_by_keywords(text)
 
 
 def classify(message):
@@ -57,7 +74,7 @@ def classify(message):
     # Жалоба имеет приоритет перед заявкой, а заявка - перед вопросом.
     complaint_phrases = ('жалоба', 'пожаловаться', 'жалуюсь', 'недоволен',
                          'недовольна', 'безобразие')
-    request_phrases = ('оставить заявку', 'оставьте заявку', 'создай заявку',
+    request_phrases = ('оставьте заявку', 'создай заявку',
                        'создать заявку', 'зарегистрируй заявку',
                        'зарегистрировать заявку', 'прошу починить',
                        'вызовите мастера')
@@ -70,9 +87,9 @@ def classify(message):
         return 'request'
     padded_text = ' ' + text + ' '
     if any(' ' + phrase + ' ' in padded_text for phrase in request_phrases):
-        # Вопрос из базы о том, кому оставить заявку, остаётся вопросом.
-        if find_answer(message) is not None:
-            return 'question'
+        return 'request'
+    # Вопрос №12 «Кому оставить заявку ...?» не является просьбой о ремонте.
+    if ' оставить заявку ' in padded_text and ' кому оставить заявку ' not in padded_text:
         return 'request'
     if find_answer(message) is not None:
         return 'question'
